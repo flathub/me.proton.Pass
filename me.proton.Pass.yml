@@ -29,8 +29,8 @@ modules:
     cleanup: ['*']
     sources:
       - type: archive
-        url: https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.2/dbus-dbus-1.16.2.tar.gz
-        sha256: d77cc71acd93e85f2bd2a6fe3a40e5bd023519e3e9fa9b5361e7109f42b74060
+        url: https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.4/dbus-dbus-1.16.4.tar.gz
+        sha256: 6ad2d06177510f9294fd3f442a141433c5316d0d0ed7033a2bd7ae90e55e1dac
         x-checker-data:
           type: anitya
           project-id: 5356
@@ -53,8 +53,8 @@ modules:
       - /share/man
     sources:
       - type: archive
-        url: https://download.gnome.org/sources/libsecret/0.21/libsecret-0.21.7.tar.xz
-        sha256: 6b452e4750590a2b5617adc40026f28d2f4903de15f1250e1d1c40bfd68ed55e
+        url: https://download.gnome.org/sources/libsecret/0.21/libsecret-0.21.8.2.tar.xz
+        sha256: 142948339c5b971d8f6a8c7099521f6fd319b6fe73d2694b4e6d3310ed28b6e6
         x-checker-data:
           type: gnome
           name: libsecret
@@ -370,13 +370,15 @@ modules:
       # the root yarn.lock covers all workspaces.
       - type: git
         url: https://github.com/ProtonMail/WebClients.git
-        tag: proton-pass@1.37.0
-        commit: 82ad1c89d9e89e8f047cd27f4f170d25081aae76
+        tag: proton-pass@1.44.1
+        commit: 22f0d68344164995b5e52367bb6359d84770f719
         x-checker-data:
           type: json
           url: https://proton.me/download/PassDesktop/linux/x64/version.json
-          version-query: .Releases | sort_by(.Version | split(".") | map(tonumber)) | .[-1].Version
-          tag-query: '"proton-pass@" + (.Releases | sort_by(.Version | split(".") | map(tonumber)) | .[-1].Version)'
+          version-query: .Releases | sort_by(.Version | split(".") | map(tonumber))
+            | .[-1].Version
+          tag-query: '"proton-pass@" + (.Releases | sort_by(.Version | split(".")
+            | map(tonumber)) | .[-1].Version)'
 
       # Pre-fetched npm/yarn packages + Electron binary.
       # Re-generate when yarn.lock changes (see MAINTENANCE comment above).
