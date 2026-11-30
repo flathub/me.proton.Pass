@@ -149,6 +149,7 @@
     </content_rating>
 
     <releases>
+        <release version="1.44.1" date="2026-11-20"><description /></release>
         <release version="1.37.0" date="2026-05-23">
             <description></description>
         </release>

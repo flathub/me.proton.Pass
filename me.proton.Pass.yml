@@ -163,17 +163,17 @@ modules:
       # ---- Electron Forge package ----------------------------------------
       # Belt-and-suspenders: explicitly copy (not symlink) the pre-fetched
       # Electron zip into the @electron/get cache hash directory.
-      # Cache key = sha256("https://github.com/electron/electron/releases/download/v39.8.4")
+      # Cache key = sha256("https://github.com/electron/electron/releases/download/v43.8.8")
       - |
-        EHASH=31be49719c13a53bce6267b816faae5d567eccedac1aaa92dd94194a5f300340
+        EHASH=7458e8f307817e3ee65658ac499845ed163868df997248e159949c1e89864faf
         ECACHE=flatpak-node/cache/electron
         mkdir -p "$ECACHE/$EHASH"
         case "$FLATPAK_ARCH" in
-          aarch64) EZIP="electron-v39.8.4-linux-arm64.zip" ;;
-          *)       EZIP="electron-v39.8.4-linux-x64.zip"   ;;
+          aarch64) EZIP="electron-v43.8.8-linux-arm64.zip" ;;
+          *)       EZIP="electron-v43.8.8-linux-x64.zip"   ;;
         esac
         cp "$ECACHE/$EZIP" "$ECACHE/$EHASH/$EZIP" || true
-        cp "$ECACHE/SHASUMS256.txt-39.8.4" "$ECACHE/$EHASH/SHASUMS256.txt" || true
+        cp "$ECACHE/SHASUMS256.txt-43.8.8" "$ECACHE/$EHASH/SHASUMS256.txt" || true
 
       # Runs the webpack main + renderer builds, then packages the result into
       # applications/pass-desktop/out/Proton Pass-linux-x64/
