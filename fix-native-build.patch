@@ -20,13 +20,9 @@
      }
  })();
  
-@@ -19,8 +22,7 @@
- const env = process.platform === 'darwin' ? { ...process.env, CARGO_PROFILE_RELEASE_STRIP: 'none' } : process.env;
- 
+@@ -17,4 +20,3 @@
  for (const target of targets) {
 -    // Ensure rust target
 -    execSync(`rustup target add ${target}`, { stdio: 'inherit' });
 +    // Flatpak SDK already includes the required Rust target.
      // Build napi bindings
-     execSync(`npm run build:napi -- --target ${target}`, { stdio: 'inherit', env });
-     // Build rust host
