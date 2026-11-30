@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-strip-private-registry-lockfile-entries.py — remove private-registry lockfile entries
-from a Yarn 4 lockfile before running flatpak-node-generator.
+strip-private-registry-lockfile-entries.py — remove private-registry entries from
+Yarn or pnpm lockfiles before running flatpak-node-generator.
 
 Usage:
-    python3 strip-private-registry-lockfile-entries.py <input-yarn.lock> <output-yarn.lock>
+    python3 strip-private-registry-lockfile-entries.py <input-lockfile> <output-lockfile>
 
 Background
 ----------
@@ -20,29 +20,112 @@ These packages are NOT needed by the applications/pass-desktop or
 applications/pass workspaces.  flatpak-node-generator would try to resolve
 them from the public npm registry and fail with HTTP 404 errors.
 
-This script identifies every top-level Yarn 4 lockfile stanza whose package:
-  1. Is not a workspace package (linkType: hard, not soft).
-  2. Is listed under a private-registry scope, OR uses __archiveUrl pointing
-     to a Proton private server.
-  3. Matches a hard-coded known-private package name.
+For Yarn 4 lockfiles, the script removes top-level private package stanzas.
+For pnpm lockfiles, it removes private package records, matching snapshots, and
+references from importer dependency sections. This keeps the sanitized pnpm
+lockfile internally consistent while preserving public package entries.
 
-It removes those lockfile entries and writes the cleaned lockfile to the output path.
-Dependency declarations *inside* workspace lockfile entries that reference removed
-packages are left in place — they are harmless because the generator only
-processes top-level stanza keys, not nested values.
-
-To regenerate generated-sources.json after running this script:
-
-    flatpak-node-generator --electron-node-headers yarn <output-yarn.lock> \\
-        --max-parallel 16 \\
-        -o generated-sources.json
+To regenerate generated-sources.json after running this script, pass the
+sanitized lockfile to flatpak-node-generator with the matching package manager.
+For pnpm v12, use `--pnpm-store-version v11` and install with
+`pnpm install --offline --frozen-lockfile --trust-lockfile`.
 """
 
 import re
 import sys
 
+import yaml
+
+
+def _is_private_pnpm_package_name(name: str) -> bool:
+    return (
+        name.startswith(("@proton-meet/", "@tpe/"))
+        or name == "@proton/proton-foundation-search"
+    )
+
+
+def _strip_private_pnpm_lockfile_entries(input_path: str, output_path: str) -> None:
+    with open(input_path, encoding="utf-8") as f:
+        documents = list(yaml.safe_load_all(f))
+
+    if not documents or not isinstance(documents[-1], dict):
+        raise ValueError(f"{input_path}: expected a pnpm lockfile YAML document")
+
+    lockfile = documents[-1]
+    packages = lockfile.get("packages")
+    if not isinstance(packages, dict):
+        raise ValueError(f"{input_path}: missing pnpm packages mapping")
+
+    private_registry_hosts = ("nexus.protontech.ch", "gitlab.protontech.ch")
+    private_packages = []
+    private_package_names = set()
+    for key, info in packages.items():
+        if not isinstance(info, dict):
+            continue
+
+        package_key = key.lstrip("/")
+        match = re.match(r"^(@[^/]+/[^@]+|[^@]+)@", package_key)
+        package_name = match.group(1) if match else ""
+        resolution = str(info.get("resolution", {})).lower()
+        is_private = _is_private_pnpm_package_name(package_name) or any(
+            host in resolution for host in private_registry_hosts
+        )
+        if is_private:
+            private_packages.append(key)
+            private_package_names.add(package_name)
+
+    for key in private_packages:
+        del packages[key]
+
+    snapshots = lockfile.get("snapshots")
+    if isinstance(snapshots, dict):
+        for key in list(snapshots):
+            match = re.match(r"^(@[^/]+/[^@]+|[^@]+)@", key.lstrip("/"))
+            package_name = match.group(1) if match else ""
+            if package_name in private_package_names or _is_private_pnpm_package_name(
+                package_name
+            ):
+                del snapshots[key]
+
+    importers = lockfile.get("importers")
+    if isinstance(importers, dict):
+        for importer in importers.values():
+            if not isinstance(importer, dict):
+                continue
+            for section in (
+                "dependencies",
+                "devDependencies",
+                "optionalDependencies",
+                "peerDependencies",
+            ):
+                dependencies = importer.get(section)
+                if not isinstance(dependencies, dict):
+                    continue
+                for package_name in list(dependencies):
+                    if (
+                        package_name in private_package_names
+                        or _is_private_pnpm_package_name(package_name)
+                    ):
+                        del dependencies[package_name]
+
+    if private_packages:
+        print(f"Removing {len(private_packages)} private package(s):")
+        for key in private_packages:
+            print(f"  {key}")
+    else:
+        print("No private lockfile entries found — writing unchanged lockfile.")
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump_all(documents, f, sort_keys=False)
+
+    print(f"Written to: {output_path}")
+
 
 def strip_private_lockfile_entries(input_path: str, output_path: str) -> None:
+    if input_path.lower().endswith((".yaml", ".yml")):
+        _strip_private_pnpm_lockfile_entries(input_path, output_path)
+        return
+
     with open(input_path, encoding="utf-8") as f:
         lines = f.readlines()
 
