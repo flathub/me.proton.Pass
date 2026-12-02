@@ -14,6 +14,7 @@ to Proton's private npm registries:
     @proton-meet/*   → https://nexus.protontech.ch/repository/meet-npm/
     @proton/proton-foundation-search
                      → https://nexus.protontech.ch/repository/foundation-npm/
+    @proton-docs/*   → unavailable from the public npm registry (HTTP 404)
     @tpe/*           → https://gitlab.protontech.ch/.../packages/npm/
 
 These packages are NOT needed by the applications/pass-desktop or
@@ -39,7 +40,7 @@ import yaml
 
 def _is_private_pnpm_package_name(name: str) -> bool:
     return (
-        name.startswith(("@proton-meet/", "@tpe/"))
+        name.startswith(("@proton-meet/", "@proton-docs/", "@tpe/"))
         or name == "@proton/proton-foundation-search"
     )
 
@@ -159,6 +160,8 @@ def strip_private_lockfile_entries(input_path: str, output_path: str) -> None:
         is_private = (
             # @proton-meet/* scope with npm: protocol
             (re.match(r'^"@proton-meet/', header) and "npm:" in header)
+            # @proton-docs/* scope with npm: protocol
+            or (re.match(r'^"@proton-docs/', header) and "npm:" in header)
             # @tpe/* scope with npm: protocol
             or (re.match(r'^"@tpe/', header) and "npm:" in header)
             # Package resolved from a Proton private archive URL

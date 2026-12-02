@@ -12,7 +12,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "strip-private-registry-lockfile-
 
 class StripPrivateRegistryLockfileEntriesTest(unittest.TestCase):
     def test_removes_private_stanzas_from_yarn_lockfile(self):
-        lockfile = '''"@proton-meet/proton-meet-core@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "@proton-meet/proton-meet-core@npm:1.0.0"\n\n"public-dep@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "public-dep@npm:1.0.0"\n'''
+        lockfile = '''"@proton-meet/proton-meet-core@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "@proton-meet/proton-meet-core@npm:1.0.0"\n\n"@proton-docs/docs-editor@npm:^0.6.1":\n  version: 0.6.1\n  resolution: "@proton-docs/docs-editor@npm:0.6.1"\n\n"public-dep@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "public-dep@npm:1.0.0"\n'''
         with tempfile.TemporaryDirectory() as temp_dir:
             source = Path(temp_dir) / "yarn.lock"
             output = Path(temp_dir) / "yarn-public.lock"
@@ -28,6 +28,7 @@ class StripPrivateRegistryLockfileEntriesTest(unittest.TestCase):
             cleaned = output.read_text(encoding="utf-8")
 
         self.assertNotIn("@proton-meet/proton-meet-core", cleaned)
+        self.assertNotIn("@proton-docs/docs-editor", cleaned)
         self.assertIn("public-dep@npm:^1.0.0", cleaned)
 
     def test_removes_private_packages_from_pnpm_lockfile(self):
@@ -42,6 +43,9 @@ importers:
       "@proton-meet/proton-meet-core":
         specifier: ^1.3.14
         version: 1.3.14
+      "@proton-docs/docs-editor":
+        specifier: 0.6.1
+        version: 0.6.1
       private-mirror:
         specifier: ^1.0.0
         version: 1.0.0
@@ -55,6 +59,9 @@ packages:
   "@proton/proton-foundation-search@2.0.0":
     resolution:
       integrity: sha256-private-search
+  "@proton-docs/docs-editor@0.6.1":
+    resolution:
+      integrity: sha256-private-docs-editor
   "@tpe/loki-client@0.2.1":
     resolution:
       integrity: sha1-private-tpe
@@ -68,6 +75,7 @@ packages:
       integrity: sha512-public
 snapshots:
   "@proton-meet/proton-meet-core@1.3.14": {}
+  "@proton-docs/docs-editor@0.6.1": {}
   private-mirror@1.0.0: {}
   public-dep@1.0.0: {}
 """

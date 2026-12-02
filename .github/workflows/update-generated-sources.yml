@@ -1,9 +1,9 @@
 name: Update generated sources
 
-# Fires automatically when a pull request that touches me.proton.Pass.yml
-# is opened or updated — most commonly when Flathub's external-data-checker
-# opens a version-bump PR.  The workflow regenerates generated-sources.json
-# and cargo-sources.json (and patches the manifest if the Electron version
+# Fires automatically when a pull request that touches me.proton.Pass.yml or
+# the lockfile sanitizer is opened or updated — most commonly when Flathub's
+# external-data-checker opens a version-bump PR. The workflow regenerates
+# generated-sources.json and cargo-sources.json (and patches the manifest if the Electron version
 # changed), then commits the result back to the PR branch so the PR is
 # complete and ready to review.
 #
@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - me.proton.Pass.yml
+      - strip-private-registry-lockfile-entries.py
   workflow_dispatch:
 
 # Prevent two regeneration runs from racing on the same branch.
