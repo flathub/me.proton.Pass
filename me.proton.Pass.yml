@@ -5,7 +5,7 @@ sdk: org.freedesktop.Sdk
 base: org.electronjs.Electron2.BaseApp
 base-version: *runtime-version
 sdk-extensions:
-  - org.freedesktop.Sdk.Extension.node22
+  - org.freedesktop.Sdk.Extension.node24
   - org.freedesktop.Sdk.Extension.rust-stable
 command: start-proton-pass
 finish-args:
@@ -29,8 +29,8 @@ modules:
     cleanup: ['*']
     sources:
       - type: archive
-        url: https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.2/dbus-dbus-1.16.2.tar.gz
-        sha256: d77cc71acd93e85f2bd2a6fe3a40e5bd023519e3e9fa9b5361e7109f42b74060
+        url: https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.4/dbus-dbus-1.16.4.tar.gz
+        sha256: 6ad2d06177510f9294fd3f442a141433c5316d0d0ed7033a2bd7ae90e55e1dac
         x-checker-data:
           type: anitya
           project-id: 5356
@@ -53,8 +53,8 @@ modules:
       - /share/man
     sources:
       - type: archive
-        url: https://download.gnome.org/sources/libsecret/0.21/libsecret-0.21.7.tar.xz
-        sha256: 6b452e4750590a2b5617adc40026f28d2f4903de15f1250e1d1c40bfd68ed55e
+        url: https://download.gnome.org/sources/libsecret/0.21/libsecret-0.21.8.2.tar.xz
+        sha256: 142948339c5b971d8f6a8c7099521f6fd319b6fe73d2694b4e6d3310ed28b6e6
         x-checker-data:
           type: gnome
           name: libsecret
@@ -74,7 +74,7 @@ modules:
     #
     # To regenerate manually (e.g. after a flatpak-node-generator update):
     #
-    #   pip install aiohttp toml
+    #   pip install aiohttp pyyaml tomlkit
     #   git clone --depth=1 \
     #     https://github.com/flatpak/flatpak-builder-tools.git _tools
     #
@@ -82,35 +82,31 @@ modules:
     #   git clone --filter=blob:none --sparse \
     #     --branch proton-pass@<VERSION> \
     #     https://github.com/ProtonMail/WebClients.git _webclient
-    #   git -C _webclient sparse-checkout set \
-    #     yarn.lock applications/pass-desktop/native/Cargo.lock
+    #   git -C _webclient sparse-checkout set --no-cone \
+    #     /pnpm-lock.yaml \
+    #     /applications/pass-desktop/native/Cargo.lock
     #
     #   python3 strip-private-registry-lockfile-entries.py \
-    #     _webclient/yarn.lock _webclient/yarn-public.lock
-    #   python3 _tools/node/flatpak-node-generator.py \
-    #     --electron-node-headers yarn _webclient/yarn-public.lock \
-    #     -o generated-sources.json
+    #     _webclient/pnpm-lock.yaml _webclient/pnpm-public-lock.yaml
+    #   PYTHONPATH=_tools/node python3 -m flatpak_node_generator \
+    #     --electron-node-headers \
+    #     --node-sdk-extension org.freedesktop.Sdk.Extension.node24//25.08 \
+    #     pnpm _webclient/pnpm-public-lock.yaml \
+    #     --pnpm-store-version v11 -o generated-sources.json
     #   python3 _tools/cargo/flatpak-cargo-generator.py \
     #     _webclient/applications/pass-desktop/native/Cargo.lock \
     #     -o cargo-sources.json
     # -----------------------------------------------------------------------
     build-options:
-      append-path: /usr/lib/sdk/node22/bin:/usr/lib/sdk/rust-stable/bin
+      append-path: /run/build/proton-pass/.npm-global/bin:/usr/lib/sdk/node24/bin:/usr/lib/sdk/rust-stable/bin
       env:
         # Give build tools a writable home inside the build tree
         HOME: /run/build/proton-pass
-        # Make is-ci return true, which short-circuits the root postinstall
-        # script ('is-ci || husky; yarn run config-app') without running the
-        # git-hook installer or config fetcher.
+        # Mark the package build as CI for upstream Electron Forge behavior.
         CI: 'true'
         # Prevents @sentry/cli's postinstall from downloading a pre-built
         # binary over the network (not needed for the Flatpak build).
         SENTRY_CLI_SKIP_DOWNLOAD: '1'
-        # CI=1 causes Yarn 4 to automatically enable --immutable, which rejects
-        # any install that would update the lockfile.  Our workspace filter
-        # modifies package.json (changing the dep graph), so the lockfile WILL
-        # differ — that is expected and intentional.  Explicitly disable it.
-        YARN_ENABLE_IMMUTABLE_INSTALLS: '0'
         # Rust toolchain provided by the SDK extension
         RUSTUP_HOME: /usr/lib/sdk/rust-stable
         CARGO_HOME: /run/build/proton-pass/cargo
@@ -119,169 +115,28 @@ modules:
         # directory via electronZipDir, bypassing @electron/get and its cache
         # entirely — no XDG_CACHE_HOME or env-paths involved.
         FLATPAK_ELECTRON_ZIP_DIR: /run/build/proton-pass/flatpak-node/cache/electron
-        # Disable all Yarn network access — packages come from the pre-fetched
-        # offline cache populated by generated-sources.json
-        YARN_ENABLE_NETWORK: '0'
-        YARN_ENABLE_TELEMETRY: '0'
-        YARN_ENABLE_INLINE_BUILDS: '1'
-        # Use only the project-local cache (not a shared global cache), and
-        # point the global folder at the pre-fetched tarballs placed by the
-        # generator in flatpak-node/yarn-berry/
-        YARN_ENABLE_GLOBAL_CACHE: '0'
-        YARN_GLOBAL_FOLDER: /run/build/proton-pass/flatpak-node/yarn-berry
+        # The standalone pnpm version is already vendored; avoid an offline manager fetch.
+        pnpm_config_pm_on_fail: ignore
         # XDG_CACHE_HOME covers @electron/get's Electron binary lookup
         # (checks $XDG_CACHE_HOME/electron/) as well as other tool caches
         XDG_CACHE_HOME: /run/build/proton-pass/flatpak-node/cache
-        # Direct node-gyp / napi-rs to the SDK's Node.js headers
-        npm_config_nodedir: /usr/lib/sdk/node22
+        # Upstream requires Node 24; use the SDK's headers for native builds.
+        npm_config_nodedir: /usr/lib/sdk/node24
         # Production build — disables dev-only webpack paths
         NODE_ENV: production
     build-commands:
-      # ---- Strip private Proton registry config from .yarnrc.yml ----------
-      # The upstream .yarnrc.yml redirects certain npm scopes to private Proton
-      # registry servers (nexus.protontech.ch, gitlab.protontech.ch) and loads
-      # a postinstall plugin.  Strip these keys dynamically with a Python
-      # regex so the config stays valid for offline builds regardless of
-      # upstream formatting changes.  Replaces the fragile static
-      # remove-private-registries.patch.
-      - |
-        python3 -c "
-        import re, pathlib
-        text = pathlib.Path('.yarnrc.yml').read_text()
-        for pat in [
-          r'^plugins:\n([ \t]+.*\n)*',
-          r'^npmPublishRegistry:.*\n(\n)?',
-          r'^npmScopes:\n([ \t]+.*\n)*',
-          r'^npmPreapprovedPackages:\n([ \t]+.*\n)*',
-          r'^npmMinimalAgeGate:.*\n',
-        ]:
-          text = re.sub(pat, '', text, flags=re.MULTILINE)
-        pathlib.Path('.yarnrc.yml').write_text(text)
-        "
+      # Install the vendored pnpm executable; Corepack would try to download it.
+      - install -Dm755 pnpm-exe/pnpm /run/build/proton-pass/.npm-global/bin/pnpm
 
-      # ---- Restrict workspaces to pass-desktop only ---------------------
-      # The monorepo contains many applications (meet, drive, lumo, mail,
-      # calendar, wallet, …) that depend on packages from Proton's internal
-      # npm registries (nexus.protontech.ch, gitlab.protontech.ch).  Those
-      # registries are unreachable from the Flatpak sandbox.
-      #
-      # pass-desktop only needs two application workspaces:
-      #   applications/pass-desktop  — the Electron app itself
-      #   applications/pass          — the web-app renderer (imported by webpack)
-      #
-      # We replace the catch-all applications/* glob with explicit entries
-      # for those two, and drop all test workspaces too.  Shared packages/*,
-      # utilities/*, and vendor/*/* are left untouched — they are public.
-      - |
-        node -e "
-          const fs = require('fs');
-          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-          pkg.workspaces = pkg.workspaces
-            .filter(w => w !== 'applications/*' && !w.startsWith('tests'))
-            .filter(w => !w.startsWith('applications/') ||
-                         w === 'applications/pass-desktop/native' ||
-                         w === 'applications/pass' ||
-                         w === 'applications/pass-desktop')
-            .concat(['applications/pass', 'applications/pass-desktop']);
-          pkg.workspaces = [...new Set(pkg.workspaces)];
-          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
-        "
-
-      # Auto-discover and remove unresolvable dependencies across the entire
-      # monorepo.  Two categories break offline builds:
-      #
-      #  (A) Phantom workspace packages: declared as workspace:^ but absent
-      #      from the git tree (e.g. @rowsncolumns/* in docs-editor, which are
-      #      commercial external packages incorrectly referenced as workspace
-      #      deps).  Yarn Berry fails with "Workspace not found" for these.
-      #
-      #  (B) Private npm packages not in the offline cache (e.g. @proton-meet/*,
-      #      @tpe/*, @proton/proton-foundation-search).
-      #
-      # The script below auto-discovers both categories by comparing every
-      # dep against the set of package names actually present in the tree,
-      # and patches them out.  This replaces the former bespoke @rowsncolumns
-      # removal and will automatically catch future phantom deps without
-      # requiring a manifest update.
-      - |
-        node -e "
-          const fs = require('fs');
-          const path = require('path');
-          const glob = (dir, results=[]) => {
-            for (const f of fs.readdirSync(dir, {withFileTypes: true})) {
-              const full = path.join(dir, f.name);
-              if (f.isDirectory() && f.name !== 'node_modules' && f.name !== '.git') glob(full, results);
-              else if (f.name === 'package.json') results.push(full);
-            }
-            return results;
-          };
-          const cwd = process.cwd();
-          // Build the set of package names actually present in the repo tree.
-          const wsNames = new Set();
-          for (const p of glob(cwd)) {
-            try { const d = JSON.parse(fs.readFileSync(p,'utf8')); if (d.name) wsNames.add(d.name); } catch {}
-          }
-          // Private npm scopes unreachable from the offline sandbox.
-          const privateRe = /^(@proton-meet\/|@tpe\/)|^@proton\/proton-foundation-search\$/;
-          let totalRemoved = 0;
-          for (const p of glob(cwd)) {
-            try {
-              const pkg = JSON.parse(fs.readFileSync(p,'utf8'));
-              let changed = false;
-              for (const sec of ['dependencies','devDependencies','peerDependencies']) {
-                for (const dep of Object.keys(pkg[sec] || {})) {
-                  const ver = pkg[sec][dep];
-                  // Workspace protocol has two forms:
-                  //   Path-based: workspace:some/path  — Yarn resolves by path, not dep name.
-                  //     Phantom only if the target path does not exist in the repo.
-                  //   Name-based: workspace:^, workspace:*, workspace:~, workspace:1.x
-                  //     Phantom if the dep name is not the 'name' field of any package.json.
-                  let isPhantomWs = false;
-                  if (ver.startsWith('workspace:')) {
-                    const wsSpec = ver.slice('workspace:'.length);
-                    if (wsSpec.includes('/')) {
-                      isPhantomWs = !fs.existsSync(path.join(cwd, wsSpec));
-                    } else {
-                      isPhantomWs = !wsNames.has(dep);
-                    }
-                  }
-                  const isPrivateNpm = privateRe.test(dep);
-                  if (isPhantomWs || isPrivateNpm) {
-                    const rel = path.relative(cwd, p);
-                    console.log('Removing [' + (isPhantomWs?'phantom ws':'private npm') + '] ' + dep + ' from ' + rel);
-                    delete pkg[sec][dep];
-                    changed = true;
-                    totalRemoved++;
-                  }
-                }
-              }
-              if (changed) fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n');
-            } catch(e) { /* skip unreadable */ }
-          }
-          console.log('Done: removed ' + totalRemoved + ' unresolvable dep(s).');
-        "
-
-      # ---- JavaScript / TypeScript dependencies --------------------------
-      # Set up the SDK Node.js headers for node-gyp / napi-rs (symlinks the
-      # SDK include/ dir into the node-gyp cache expected by native builds).
+      # Set up SDK Node.js headers for native build tools.
       - bash flatpak-node/setup_sdk_node_headers.sh
 
-      # Import the flatpak-yarn plugin generated by flatpak-node-generator.
-      # This plugin adds the `yarn convertToZip` command used in the next step.
-      - yarn plugin import $FLATPAK_BUILDER_BUILDDIR/flatpak-node/flatpak-yarn.js
-
-      # Convert the pre-fetched tarballs in flatpak-node/yarn-berry/cache/locator/
-      # to Yarn Berry's zip format in .yarn/cache/ so that `yarn install` can
-      # find them without network access.
-      - yarn convertToZip $(which yarn)
-
-      # Install all packages from the converted offline cache.
-      # --mode=skip-build suppresses postinstall scripts (native addons are
-      # compiled separately in the Rust step below).
-      # --immutable is intentionally omitted: pruning unneeded workspaces from
-      # package.json causes Yarn to update the lockfile, which --immutable
-      # would reject. YARN_ENABLE_NETWORK=0 ensures no network access occurs.
-      - yarn install --mode=skip-build
+      # Install only the desktop app, native workspace, and their dependencies.
+      # pnpm v12 uses the generated v11 store and must trust the lockfile offline.
+      - >-
+        pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts
+        --filter proton-pass-desktop...
+        --filter ./applications/pass-desktop/native...
 
       # ---- Rust native components ----------------------------------------
       # Point cargo at the pre-fetched vendor crates (cargo-sources.json places
@@ -303,28 +158,28 @@ modules:
       #   • napi/   → native.linux-x64-gnu.node  (NAPI clipboard/input addon)
       #   • host/   → proton_pass_nm_host         (browser native-messaging host)
       # Crate sources are pre-fetched by cargo-sources.json into $CARGO_HOME.
-      - cd applications/pass-desktop && yarn run build:native
+      - cd applications/pass-desktop && pnpm run build:native
 
       # ---- Electron Forge package ----------------------------------------
       # Belt-and-suspenders: explicitly copy (not symlink) the pre-fetched
       # Electron zip into the @electron/get cache hash directory.
-      # Cache key = sha256("https://github.com/electron/electron/releases/download/v39.8.4")
+      # Cache key = sha256("https://github.com/electron/electron/releases/download/v43.8.8")
       - |
-        EHASH=31be49719c13a53bce6267b816faae5d567eccedac1aaa92dd94194a5f300340
+        EHASH=7458e8f307817e3ee65658ac499845ed163868df997248e159949c1e89864faf
         ECACHE=flatpak-node/cache/electron
         mkdir -p "$ECACHE/$EHASH"
         case "$FLATPAK_ARCH" in
-          aarch64) EZIP="electron-v39.8.4-linux-arm64.zip" ;;
-          *)       EZIP="electron-v39.8.4-linux-x64.zip"   ;;
+          aarch64) EZIP="electron-v43.8.8-linux-arm64.zip" ;;
+          *)       EZIP="electron-v43.8.8-linux-x64.zip"   ;;
         esac
         cp "$ECACHE/$EZIP" "$ECACHE/$EHASH/$EZIP" || true
-        cp "$ECACHE/SHASUMS256.txt-39.8.4" "$ECACHE/$EHASH/SHASUMS256.txt" || true
+        cp "$ECACHE/SHASUMS256.txt-43.8.8" "$ECACHE/$EHASH/SHASUMS256.txt" || true
 
       # Runs the webpack main + renderer builds, then packages the result into
       # applications/pass-desktop/out/Proton Pass-linux-x64/
       # The Electron 39 binary is resolved from XDG_CACHE_HOME/electron/
       # (pre-fetched by generated-sources.json) rather than downloaded.
-      - cd applications/pass-desktop && yarn exec -- electron-forge package
+      - cd applications/pass-desktop && pnpm exec electron-forge package
 
       # ---- Install -------------------------------------------------------
       - |
@@ -367,19 +222,34 @@ modules:
     sources:
       # Full monorepo checkout is required: pass-desktop's webpack renderer
       # imports from the sibling applications/pass web-app workspace, and
-      # the root yarn.lock covers all workspaces.
+      # the root pnpm-lock.yaml covers all workspaces.
       - type: git
         url: https://github.com/ProtonMail/WebClients.git
-        tag: proton-pass@1.37.0
-        commit: 82ad1c89d9e89e8f047cd27f4f170d25081aae76
+        tag: proton-pass@1.44.1
+        commit: 22f0d68344164995b5e52367bb6359d84770f719
         x-checker-data:
           type: json
           url: https://proton.me/download/PassDesktop/linux/x64/version.json
-          version-query: .Releases | sort_by(.Version | split(".") | map(tonumber)) | .[-1].Version
-          tag-query: '"proton-pass@" + (.Releases | sort_by(.Version | split(".") | map(tonumber)) | .[-1].Version)'
+          version-query: .Releases | sort_by(.Version | split(".") | map(tonumber))
+            | .[-1].Version
+          tag-query: '"proton-pass@" + (.Releases | sort_by(.Version | split(".")
+            | map(tonumber)) | .[-1].Version)'
 
-      # Pre-fetched npm/yarn packages + Electron binary.
-      # Re-generate when yarn.lock changes (see MAINTENANCE comment above).
+      # Standalone pnpm binaries avoid a Corepack registry fetch during builds.
+      # Bump with the upstream packageManager field and verify both archive hashes.
+      - type: archive
+        url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.18.0.tgz
+        sha256: 679df2eedf158f639db6d1f00e713d766d0d7afc6a931bc51497a625d1e1bdf7
+        dest: pnpm-exe
+        only-arches: [x86_64]
+      - type: archive
+        url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.18.0.tgz
+        sha256: 2e326930b9b670712df1c93849d725c85f6b897cdf9239ee724b587c50ddd5bc
+        dest: pnpm-exe
+        only-arches: [aarch64]
+
+      # Pre-fetched npm packages + Electron binary from the root pnpm-lock.yaml.
+      # Re-generate whenever pnpm-lock.yaml changes (see MAINTENANCE comment above).
       - generated-sources.json
 
       # Pre-fetched Rust crates for applications/pass-desktop/native/.

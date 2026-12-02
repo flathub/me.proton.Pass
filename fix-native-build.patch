@@ -1,8 +1,6 @@
 --- a/applications/pass-desktop/native/build.js	2026-04-12 22:38:26.737679204 -0400
 +++ b/applications/pass-desktop/native/build.js	2026-05-23 00:00:00.000000000 +0000
-@@ -7,18 +7,20 @@
-         case 'darwin':
-             return ['x86_64-apple-darwin', 'aarch64-apple-darwin'];
+@@ -9,5 +9,8 @@
 -        case 'linux':
 -            // If building on a parallels VM - switch target
 -            // architecture to arm64 and run with `ELECTRON_DISABLE_SANDBOX=1`
@@ -16,13 +14,9 @@
 +            const archMap = { arm64: 'aarch64-unknown-linux-gnu', arm: 'armv7-unknown-linux-gnueabihf', x64: 'x86_64-unknown-linux-gnu' };
 +            return [archMap[process.arch] ?? 'x86_64-unknown-linux-gnu'];
 +        }
-     }
- })();
- 
+@@ -17,4 +20,3 @@
  for (const target of targets) {
 -    // Ensure rust target
 -    execSync(`rustup target add ${target}`, { stdio: 'inherit' });
 +    // Flatpak SDK already includes the required Rust target.
      // Build napi bindings
-     execSync(`npm run build:napi -- --target ${target}`, { stdio: 'inherit' });
-     // Build rust host
