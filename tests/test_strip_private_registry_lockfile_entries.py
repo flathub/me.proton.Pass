@@ -12,7 +12,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "strip-private-registry-lockfile-
 
 class StripPrivateRegistryLockfileEntriesTest(unittest.TestCase):
     def test_removes_private_stanzas_from_yarn_lockfile(self):
-        lockfile = '''"@proton-meet/proton-meet-core@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "@proton-meet/proton-meet-core@npm:1.0.0"\n\n"@proton-docs/docs-editor@npm:^0.6.1":\n  version: 0.6.1\n  resolution: "@proton-docs/docs-editor@npm:0.6.1"\n\n"public-dep@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "public-dep@npm:1.0.0"\n'''
+        lockfile = '''"@proton-meet/proton-meet-core@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "@proton-meet/proton-meet-core@npm:1.0.0"\n\n"@proton-docs/docs-editor@npm:^0.6.1":\n  version: 0.6.1\n  resolution: "@proton-docs/docs-editor@npm:0.6.1"\n\n"@protontech/mail-html-to-text-fast-wasm@npm:^0.1.2":\n  version: 0.1.2\n  resolution: "@protontech/mail-html-to-text-fast-wasm@npm:0.1.2"\n\n"public-dep@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "public-dep@npm:1.0.0"\n'''
         with tempfile.TemporaryDirectory() as temp_dir:
             source = Path(temp_dir) / "yarn.lock"
             output = Path(temp_dir) / "yarn-public.lock"
@@ -29,6 +29,7 @@ class StripPrivateRegistryLockfileEntriesTest(unittest.TestCase):
 
         self.assertNotIn("@proton-meet/proton-meet-core", cleaned)
         self.assertNotIn("@proton-docs/docs-editor", cleaned)
+        self.assertNotIn("@protontech/mail-html-to-text-fast-wasm", cleaned)
         self.assertIn("public-dep@npm:^1.0.0", cleaned)
 
     def test_removes_private_packages_from_pnpm_lockfile(self):
@@ -46,6 +47,9 @@ importers:
       "@proton-docs/docs-editor":
         specifier: 0.6.1
         version: 0.6.1
+      "@protontech/mail-html-to-text-fast-wasm":
+        specifier: 0.1.2
+        version: 0.1.2
       private-mirror:
         specifier: ^1.0.0
         version: 1.0.0
@@ -62,6 +66,9 @@ packages:
   "@proton-docs/docs-editor@0.6.1":
     resolution:
       integrity: sha256-private-docs-editor
+  "@protontech/mail-html-to-text-fast-wasm@0.1.2":
+    resolution:
+      integrity: sha512-private-mail-html
   "@tpe/loki-client@0.2.1":
     resolution:
       integrity: sha1-private-tpe
@@ -76,6 +83,7 @@ packages:
 snapshots:
   "@proton-meet/proton-meet-core@1.3.14": {}
   "@proton-docs/docs-editor@0.6.1": {}
+  "@protontech/mail-html-to-text-fast-wasm@0.1.2": {}
   private-mirror@1.0.0: {}
   public-dep@1.0.0: {}
 """

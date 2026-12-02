@@ -16,6 +16,8 @@ to Proton's private npm registries:
                      → https://nexus.protontech.ch/repository/foundation-npm/
     @proton-docs/*   → unavailable from the public npm registry (HTTP 404)
     @tpe/*           → https://gitlab.protontech.ch/.../packages/npm/
+    @protontech/mail-html-to-text-fast-wasm
+                     → unavailable from the public npm registry (HTTP 404)
 
 These packages are NOT needed by the applications/pass-desktop or
 applications/pass workspaces.  flatpak-node-generator would try to resolve
@@ -41,7 +43,10 @@ import yaml
 def _is_private_pnpm_package_name(name: str) -> bool:
     return (
         name.startswith(("@proton-meet/", "@proton-docs/", "@tpe/"))
-        or name == "@proton/proton-foundation-search"
+        or name in (
+            "@proton/proton-foundation-search",
+            "@protontech/mail-html-to-text-fast-wasm",
+        )
     )
 
 
@@ -166,8 +171,9 @@ def strip_private_lockfile_entries(input_path: str, output_path: str) -> None:
             or (re.match(r'^"@tpe/', header) and "npm:" in header)
             # Package resolved from a Proton private archive URL
             or "__archiveUrl" in stanza
-            # Known private @proton/* packages
+            # Known private packages with otherwise public-looking lockfile resolutions
             or re.match(r'^"@proton/proton-foundation-search@', header)
+            or re.match(r'^"@protontech/mail-html-to-text-fast-wasm@', header)
         )
 
         if is_private:
