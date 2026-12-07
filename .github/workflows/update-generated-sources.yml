@@ -34,7 +34,7 @@ jobs:
 
     steps:
       - name: Check out branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # pull_request:     github.head_ref = the PR's source branch
           # workflow_dispatch: github.ref     = the branch the run was triggered on
@@ -52,7 +52,7 @@ jobs:
           git fetch --no-tags origin "${{ github.base_ref }}" --depth=1
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
 
       - name: Install generator dependencies
         run: pip install aiohttp pyyaml tomlkit
