@@ -29,8 +29,8 @@ modules:
     cleanup: ['*']
     sources:
       - type: archive
-        url: https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.4/dbus-dbus-1.16.4.tar.gz
-        sha256: 6ad2d06177510f9294fd3f442a141433c5316d0d0ed7033a2bd7ae90e55e1dac
+        url: https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.6/dbus-dbus-1.16.6.tar.gz
+        sha256: 823963ad1c6ba0b43e1c239aa2c9d548048a0dc03f9baeb166ecbe1cdf84f7b3
         x-checker-data:
           type: anitya
           project-id: 5356
@@ -225,8 +225,8 @@ modules:
       # the root pnpm-lock.yaml covers all workspaces.
       - type: git
         url: https://github.com/ProtonMail/WebClients.git
-        tag: proton-pass@1.44.1
-        commit: 22f0d68344164995b5e52367bb6359d84770f719
+        tag: proton-pass@1.45.0
+        commit: dff435a6bfd387b7b70b5303427751a4dc291b74
         x-checker-data:
           type: json
           url: https://proton.me/download/PassDesktop/linux/x64/version.json
