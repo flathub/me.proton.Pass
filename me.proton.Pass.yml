@@ -223,8 +223,8 @@ modules:
       # the root pnpm-lock.yaml covers all workspaces.
       - type: git
         url: https://github.com/ProtonMail/WebClients.git
-        tag: proton-pass@1.45.0
-        commit: dff435a6bfd387b7b70b5303427751a4dc291b74
+        tag: proton-pass@1.46.0
+        commit: f3dd084bcdceaae3e6d6101a2bd08d7e9168fdf5
         x-checker-data:
           type: json
           url: https://proton.me/download/PassDesktop/linux/x64/version.json
